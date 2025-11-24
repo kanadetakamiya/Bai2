@@ -57,6 +57,14 @@ void skipComment()
   }
 }
 
+void skipLineComment()
+{
+  while (currentChar != EOF && currentChar != '\n')
+  {
+    readChar();
+  }
+}
+
 Token *readIdentKeyword(void)
 {
   Token *token = makeToken(TK_NONE, lineNo, colNo);
@@ -136,6 +144,30 @@ Token *readConstChar(void)
   return token;
 }
 
+Token *readConstString(void)
+{
+  Token *token = makeToken(TK_STRING, lineNo, colNo);
+
+  readChar();
+  int i = 0;
+  while (currentChar != EOF && currentChar != '\n' && charCodes[currentChar] != CHAR_QUOTE)
+  {
+    token->string[i++] = currentChar;
+    readChar();
+  }
+  if (charCodes[currentChar] != CHAR_QUOTE)
+  {
+    error(ERR_INVALIDCHARCONSTANT, token->lineNo, token->colNo);
+    return token;
+  }
+  else
+  {
+    readChar();
+  }
+  token->string[i] = '\0';
+  return token;
+}
+
 Token *getToken(void)
 {
   Token *token;
@@ -163,14 +195,32 @@ Token *getToken(void)
     return token;
 
   case CHAR_TIMES:
-    token = makeToken(SB_TIMES, lineNo, colNo);
+    ln = lineNo;
+    cn = colNo;
     readChar();
-    return token;
+    if ((currentChar != EOF) && (charCodes[currentChar] == CHAR_TIMES))
+    {
+      readChar();
+      return makeToken(SB_EX, ln, cn);
+    }
+    else
+    {
+      return makeToken(SB_TIMES, ln, cn);
+    }
 
   case CHAR_SLASH:
-    token = makeToken(SB_SLASH, lineNo, colNo);
+    ln = lineNo;
+    cn = colNo;
     readChar();
-    return token;
+    if ((currentChar != EOF) && (charCodes[currentChar] == CHAR_SLASH))
+    {
+      skipLineComment();
+      return getToken();
+    }
+    else
+    {
+      return makeToken(SB_SLASH, ln, cn);
+    }
 
   case CHAR_LT:
     ln = lineNo;
@@ -286,6 +336,20 @@ Token *getToken(void)
     token = makeToken(SB_RPAR, lineNo, colNo);
     readChar();
     return token;
+
+  case CHAR_SHARP:
+    token = makeToken(SB_SHARP, lineNo, colNo);
+    readChar();
+    return token;
+
+  case CHAR_QUOTE:
+    return readConstString();
+
+  case CHAR_PERCENT:
+    token = makeToken(SB_MOD, lineNo, colNo);
+    readChar();
+    return token;
+
   default:
     token = makeToken(TK_NONE, lineNo, colNo);
     error(ERR_INVALIDSYMBOL, lineNo, colNo);
@@ -314,6 +378,9 @@ void printToken(Token *token)
     break;
   case TK_CHAR:
     printf("TK_CHAR(\'%s\')\n", token->string);
+    break;
+  case TK_STRING:
+    printf("TK_STRING(\"%s\")\n", token->string);
     break;
   case TK_EOF:
     printf("TK_EOF\n");
@@ -379,6 +446,12 @@ void printToken(Token *token)
   case KW_TO:
     printf("KW_TO\n");
     break;
+  case KW_REPEAT:
+    printf("KW_REPEAT\n");
+    break;
+  case KW_UNTIL:
+    printf("KW_UNTIL\n");
+    break;
 
   case SB_SEMICOLON:
     printf("SB_SEMICOLON\n");
@@ -436,6 +509,15 @@ void printToken(Token *token)
     break;
   case SB_RSEL:
     printf("SB_RSEL\n");
+    break;
+  case SB_EX:
+    printf("SB_EX\n");
+    break;
+  case SB_SHARP:
+    printf("SB_SHARP\n");
+    break;
+  case SB_MOD:
+    printf("SB_MOD\n");
     break;
   }
 }
